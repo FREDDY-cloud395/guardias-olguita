@@ -109,6 +109,16 @@
       </div>
     </header>
 
+    <!-- Banner de Instalación Rápida PWA -->
+    <div id="pwa-install-banner" class="hidden bg-gradient-to-r from-amber-500 to-rose-500 text-white px-3.5 py-2 flex items-center justify-between text-xs font-bold shadow-md">
+      <span class="flex items-center gap-1.5 text-[11px] font-bold">
+        <span>📲</span> <span>¿Querés agregar la app a tu celular?</span>
+      </span>
+      <button onclick="promptPWAInstall()" class="bg-white text-rose-700 px-3 py-1 rounded-full text-[11px] font-black shadow hover:bg-rose-50 active:scale-95 transition">
+        Instalar
+      </button>
+    </div>
+
     <!-- SECCIÓN DE FILTRO: TODOS LOS COLEGAS 100% VISIBLES SIN SCROLL OCULTO -->
     <div id="filter-bar" class="bg-rose-50/90 p-3.5 border-b-2 border-rose-150">
       
@@ -321,6 +331,11 @@
       <p class="text-[10px] text-slate-400 font-medium mt-0.5">
         Pediatría OSCHOCA · Equipo de reemplazos
       </p>
+      <div class="mt-2.5 pt-2 border-t border-rose-100/80 flex items-center justify-center">
+        <button onclick="promptPWAInstall()" class="text-[11px] font-bold text-rose-600 hover:text-rose-800 bg-white border border-rose-200 px-3.5 py-1 rounded-full shadow-sm flex items-center gap-1.5 active:scale-95 transition">
+          <span>📲</span> Instalar como App en celular
+        </button>
+      </div>
     </footer>
 
     <!-- MODAL SELECTOR RÁPIDO PARA CAMBIAR MÉDICO -->
@@ -540,6 +555,43 @@
         });
         infoBox.classList.remove('hidden');
         infoText.innerHTML = `Mostrando guardias de <strong>${doc}</strong> (${matchCount} turnos = ${matchCount * 12} hs)`;
+      }
+    }
+
+    // Registro de Service Worker para PWA
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+
+    // Evento de Instalación PWA (Android Chrome)
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      const banner = document.getElementById('pwa-install-banner');
+      if (banner && !window.matchMedia('(display-mode: standalone)').matches) {
+        banner.classList.remove('hidden');
+      }
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredPrompt = null;
+      const banner = document.getElementById('pwa-install-banner');
+      if (banner) banner.classList.add('hidden');
+    });
+
+    function promptPWAInstall() {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then((choiceResult) => {
+          if (choiceResult.outcome === 'accepted') {
+            const banner = document.getElementById('pwa-install-banner');
+            if (banner) banner.classList.add('hidden');
+          }
+          deferredPrompt = null;
+        });
+      } else {
+        alert("📲 Cómo instalar la App en tu pantalla:\n\n1. Tocá los 3 puntitos de Chrome arriba a la derecha (⋮)\n2. Elegí 'Instalar aplicación' (o 'Agregar a pantalla principal')\n\n¡Listo! Te quedará el icono oficial de la app en alta calidad.");
       }
     }
   </script>
