@@ -111,9 +111,9 @@
         <span class="font-bold text-[11px] text-rose-100 flex items-center gap-1" id="banner-text">
           <span>🌴</span> ¡Falta muy poquito para el descanso!
         </span>
-        <span class="bg-white/20 px-2 py-0.5 rounded-full text-[10px] font-black tracking-wide text-white">
-          Ene • Feb
-        </span>
+        <div id="cloud-sync-badge" class="flex items-center gap-1.5 text-[10px] font-bold text-white bg-white/20 backdrop-blur-md px-2.5 py-0.5 rounded-full border border-white/20 transition-all">
+          <span id="sync-icon">🟢</span> <span id="sync-text">Conectado a la nube</span>
+        </div>
       </div>
     </header>
 
@@ -414,9 +414,147 @@
   </div>
 
   <script>
+    const CLOUD_URL = 'https://script.google.com/macros/s/AKfycbzR2lXkO0vJxEqN0GJwyy-DKJEbTIEj_4CXAHaESLir4TKQj9T4LyslUQfAUNhyjTdD/exec';
+    const APP_KEY = 'oschoca';
+    const LOCAL_STORAGE_KEY = 'guardias_oschoca_v1';
+    let addedCustomDoctors = new Set();
+    let isSyncing = false;
+
     let isEditMode = false;
     let targetCell = null;
     let currentFilter = 'TODOS';
+
+    function initCellIds() {
+      const cells = document.querySelectorAll('.cell-doc');
+      cells.forEach((cell, idx) => {
+        cell.setAttribute('data-cell-id', 'cell_' + idx);
+      });
+    }
+
+    function updateSyncStatus(status, text) {
+      const badge = document.getElementById('cloud-sync-badge');
+      const icon = document.getElementById('sync-icon');
+      const label = document.getElementById('sync-text');
+      if (!badge || !icon || !label) return;
+
+      if (status === 'syncing') {
+        badge.className = "flex items-center gap-1.5 text-[10px] font-black text-amber-900 bg-amber-300 backdrop-blur-md px-2.5 py-0.5 rounded-full shadow-sm transition-all animate-pulse";
+        icon.innerText = "🔄";
+        label.innerText = text || "Guardando...";
+      } else if (status === 'success') {
+        badge.className = "flex items-center gap-1.5 text-[10px] font-black text-white bg-emerald-600/90 backdrop-blur-md px-2.5 py-0.5 rounded-full shadow-sm transition-all";
+        icon.innerText = "🟢";
+        label.innerText = text || "Nube al día";
+      } else if (status === 'offline') {
+        badge.className = "flex items-center gap-1.5 text-[10px] font-bold text-white bg-slate-500/80 backdrop-blur-md px-2.5 py-0.5 rounded-full shadow-sm transition-all";
+        icon.innerText = "💾";
+        label.innerText = text || "Guardado local";
+      }
+    }
+
+    function serializeState() {
+      const cellsData = {};
+      document.querySelectorAll('.cell-doc').forEach(cell => {
+        const id = cell.getAttribute('data-cell-id');
+        cellsData[id] = {
+          text: cell.innerText.trim(),
+          doc: cell.getAttribute('data-doc') || '',
+          className: cell.className.replace('highlight-cell', '').trim()
+        };
+      });
+      return {
+        cells: cellsData,
+        customDocs: Array.from(addedCustomDoctors),
+        updatedAt: Date.now()
+      };
+    }
+
+    function applyState(appData) {
+      if (!appData || !appData.cells) return;
+
+      if (appData.customDocs && Array.isArray(appData.customDocs)) {
+        appData.customDocs.forEach(name => {
+          addDoctorToGrid(name, false);
+        });
+      }
+
+      const cells = document.querySelectorAll('.cell-doc');
+      cells.forEach(cell => {
+        const id = cell.getAttribute('data-cell-id');
+        const saved = appData.cells[id];
+        if (saved) {
+          cell.innerText = saved.text;
+          cell.setAttribute('data-doc', saved.doc);
+          if (saved.className) {
+            cell.className = saved.className;
+          }
+        }
+      });
+
+      recalcHours();
+      if (currentFilter !== 'TODOS') {
+        const activeBtn = Array.from(document.querySelectorAll('.doc-btn')).find(b => b.classList.contains('active'));
+        if (activeBtn) highlightDoctor(currentFilter, activeBtn);
+      }
+    }
+
+    async function saveToCloud() {
+      const myState = serializeState();
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(myState));
+      updateSyncStatus('syncing', 'Guardando...');
+
+      try {
+        let cloudStore = {};
+        try {
+          const res = await fetch(CLOUD_URL, { cache: 'no-store' });
+          if (res.ok) {
+            cloudStore = await res.json();
+          }
+        } catch(e) {
+          cloudStore = {};
+        }
+        if (typeof cloudStore !== 'object' || cloudStore === null) cloudStore = {};
+
+        cloudStore[APP_KEY] = myState;
+
+        await fetch(CLOUD_URL, {
+          method: 'POST',
+          body: JSON.stringify(cloudStore),
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          mode: 'no-cors'
+        });
+
+        updateSyncStatus('success', '¡Guardado en la nube!');
+        setTimeout(() => {
+          updateSyncStatus('success', 'Nube al día');
+        }, 2500);
+      } catch (err) {
+        console.warn('Error guardando en la nube:', err);
+        updateSyncStatus('offline', 'Guardado local');
+      }
+    }
+
+    async function syncFromCloud() {
+      if (isEditMode || isSyncing) return;
+      isSyncing = true;
+      try {
+        const res = await fetch(CLOUD_URL, { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const cloudStore = await res.json();
+        if (cloudStore && cloudStore[APP_KEY] && cloudStore[APP_KEY].cells) {
+          const local = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || '{}');
+          if (!local.updatedAt || cloudStore[APP_KEY].updatedAt >= local.updatedAt) {
+            applyState(cloudStore[APP_KEY]);
+            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(cloudStore[APP_KEY]));
+            updateSyncStatus('success', 'Nube al día');
+          }
+        }
+      } catch (err) {
+        // En caso de corte momentáneo mantiene datos locales
+      } finally {
+        isSyncing = false;
+      }
+    }
 
     function toggleEditMode() {
       isEditMode = !isEditMode;
@@ -475,7 +613,8 @@
       assignDoctor(name);
     }
 
-    function addDoctorToGrid(name) {
+    function addDoctorToGrid(name, track = true) {
+      if (track) addedCustomDoctors.add(name);
       const grid = document.getElementById('doctors-grid');
       const existing = Array.from(grid.querySelectorAll('span')).some(s => s.innerText.toLowerCase() === name.toLowerCase());
       if (!existing) {
@@ -514,13 +653,14 @@
       
       closeModal();
       recalcHours();
+      saveToCloud();
     }
 
     function recalcHours() {
       const counts = { 'Napo': 0, 'Jorgelina': 0, 'Janeth': 0, 'Wendy': 0, 'Gladys': 0, 'Olga': 0, 'Olguita': 0 };
       document.querySelectorAll('.cell-doc').forEach(c => {
         const doc = c.getAttribute('data-doc');
-        if (doc) {
+        if (doc && doc !== 'LIBRE') {
           if (!counts[doc]) counts[doc] = 0;
           counts[doc] += 12;
         }
@@ -598,13 +738,21 @@
           }
         });
       } else {
-        alert('Para agregar el acceso directo a tu celular:
-1. Tocá los 3 puntitos (⋮) arriba a la derecha en Chrome.
-2. Elegí "Instalar aplicación" o "Agregar a la pantalla principal".
-
-¡Listo! Aparecerá con el nombre "Vacaciones Olga" y el nuevo ícono pediátrico.');
+        alert("Para agregar el acceso directo a tu celular:\n\n1. Tocá los 3 puntitos (⋮) arriba a la derecha en Chrome.\n2. Elegí 'Instalar aplicación' o 'Agregar a la pantalla principal'.\n\n¡Listo! Aparecerá con el nombre 'Vacaciones Olga' y el nuevo ícono pediátrico.");
       }
     }
+
+    // Inicialización del sistema de guardias y sincronización
+    initCellIds();
+    const cachedData = localStorage.getItem(LOCAL_STORAGE_KEY);
+    if (cachedData) {
+      try {
+        applyState(JSON.parse(cachedData));
+      } catch(e) {}
+    }
+    syncFromCloud();
+    setInterval(syncFromCloud, 12000);
+    window.addEventListener('focus', syncFromCloud);
   </script>
 </body>
 </html>
