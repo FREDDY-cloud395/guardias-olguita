@@ -1,7 +1,7 @@
 {
-  "name": "Guardias OSCHOCA · Pediatría",
-  "short_name": "OSCHOCA",
-  "description": "Guardias Médicas Pediatría OSCHOCA - Dra. Olguita",
+  "name": "Vacaciones Olguita · OSCHOCA",
+  "short_name": "Vacas Olga OSCHOCA",
+  "description": "Guardias Pediatría OSCHOCA - Vacaciones de la Dra. Olguita",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

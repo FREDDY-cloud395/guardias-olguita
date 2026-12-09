@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Guardias OSCHOCA · Dra. Olguita</title>
+  <title>Vacaciones de Olguita · OSCHOCA</title>
   
   <!-- PWA & Mobile App Icons -->
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <meta name="theme-color" content="#e11d48">
+  <meta name="theme-color" content="#16a34a">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="OSCHOCA">
+  <meta name="apple-mobile-web-app-title" content="Vacas Olga OSCHOCA">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <script>
     // Silenciar aviso informativo de Tailwind Play CDN
@@ -79,20 +79,26 @@
       <div class="absolute right-14 top-2 text-2xl opacity-20 select-none pointer-events-none">✨</div>
 
       <div class="flex items-start justify-between relative z-10">
-        <div>
-          <span class="inline-flex items-center gap-1 bg-white/20 backdrop-blur-md text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full text-rose-100 mb-1.5 border border-white/20">
-            <span>🧸</span> Pediatría · OSCHOCA <span>❤️</span>
-          </span>
-          <h1 class="text-xl font-black tracking-tight leading-tight flex items-center gap-1.5">
-            Guardias Médicas <span>🎄</span>
-          </h1>
-          <p class="text-xs text-rose-100 font-semibold mt-0.5 flex items-center gap-1">
-            Vacaciones de la <strong>Dra. Olguita</strong> <span>🏖️✨</span>
-          </p>
+        <div class="flex items-center gap-2.5">
+          <!-- Logo Oficial OSCHOCA Pediatría -->
+          <div class="w-12 h-12 rounded-2xl bg-white p-0.5 shadow-md shrink-0 border border-emerald-300 overflow-hidden flex items-center justify-center">
+            <img src="icon-192.png" alt="OSCHOCA Pediatría" class="w-full h-full object-contain">
+          </div>
+          <div>
+            <span class="inline-flex items-center gap-1 bg-white/20 backdrop-blur-md text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full text-rose-100 mb-1 border border-white/20">
+              <span>🧸</span> Pediatría · OSCHOCA <span>❤️</span>
+            </span>
+            <h1 class="text-xl font-black tracking-tight leading-tight flex items-center gap-1.5">
+              Guardias Médicas <span>🎄</span>
+            </h1>
+            <p class="text-xs text-rose-100 font-semibold mt-0.5 flex items-center gap-1">
+              Vacaciones de la <strong>Dra. Olguita</strong> <span>🏖️✨</span>
+            </p>
+          </div>
         </div>
         
         <!-- Botón de Modo Edición para Olguita -->
-        <button id="toggle-edit-btn" onclick="toggleEditMode()" class="px-3.5 py-2 rounded-2xl bg-white/25 hover:bg-white/35 active:scale-95 backdrop-blur-md flex flex-col items-center justify-center border border-white/40 shadow-md text-white transition">
+        <button id="toggle-edit-btn" onclick="toggleEditMode()" class="px-3 py-2 rounded-2xl bg-white/25 hover:bg-white/35 active:scale-95 backdrop-blur-md flex flex-col items-center justify-center border border-white/40 shadow-md text-white transition shrink-0 ml-1">
           <span class="text-lg leading-none" id="edit-icon">✏️</span>
           <span class="text-[9px] font-black tracking-wider uppercase mt-1" id="edit-text">Editar</span>
         </button>
