@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Guardias OSCHOCA · Dra. Olguita</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    
+    /* Resaltado llamativo y claro */
+    .highlight-cell {
+      background-color: #fee2e2 !important;
+      color: #b91c1c !important;
+      font-weight: 900 !important;
+      box-shadow: inset 0 0 0 2.5px #ef4444;
+      animation: pulse-border 1.5s infinite;
+    }
+    @keyframes pulse-border {
+      0%, 100% { box-shadow: inset 0 0 0 2.5px #ef4444; }
+      50% { box-shadow: inset 0 0 0 3.5px #b91c1c; }
+    }
+    
+    /* Atenuar celdas que no corresponden al médico seleccionado */
+    .filtering-active .cell-doc:not(.highlight-cell) {
+      opacity: 0.35;
+      color: #94a3b8;
+    }
+
+    /* Modo edición claro */
+    .editable-mode .cell-doc {
+      cursor: pointer;
+      position: relative;
+      background-color: #fff1f2;
+      border: 1.5px dashed #f43f5e !important;
+      transition: all 0.2s ease;
+    }
+    .editable-mode .cell-doc:hover {
+      background-color: #ffe4e6;
+      transform: scale(0.97);
+    }
+    .editable-mode .cell-doc::after {
+      content: '✏️';
+      font-size: 10px;
+      position: absolute;
+      right: 3px;
+      top: 3px;
+      opacity: 0.8;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800 antialiased p-2 flex items-center justify-center font-sans">
+
+  <!-- Tarjeta Móvil Principal -->
+  <div class="w-full max-w-[420px] bg-white border-2 border-rose-200/90 rounded-[32px] shadow-2xl overflow-hidden font-sans relative">
+    
+    <!-- Encabezado Especial -->
+    <header class="bg-gradient-to-r from-rose-500 via-rose-600 to-amber-500 text-white p-4 pt-5 pb-4 relative overflow-hidden">
+      <div class="absolute -right-4 -bottom-4 text-6xl opacity-15 select-none pointer-events-none">🎄</div>
+      <div class="absolute right-14 top-2 text-2xl opacity-20 select-none pointer-events-none">✨</div>
+
+      <div class="flex items-start justify-between relative z-10">
+        <div>
+          <span class="inline-flex items-center gap-1 bg-white/20 backdrop-blur-md text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full text-rose-100 mb-1.5 border border-white/20">
+            <span>🧸</span> Pediatría · OSCHOCA <span>❤️</span>
+          </span>
+          <h1 class="text-xl font-black tracking-tight leading-tight flex items-center gap-1.5">
+            Guardias Médicas <span>🎄</span>
+          </h1>
+          <p class="text-xs text-rose-100 font-semibold mt-0.5 flex items-center gap-1">
+            Vacaciones de la <strong>Dra. Olguita</strong> <span>🏖️✨</span>
+          </p>
+        </div>
+        
+        <!-- Botón de Modo Edición para Olguita -->
+        <button id="toggle-edit-btn" onclick="toggleEditMode()" class="px-3.5 py-2 rounded-2xl bg-white/25 hover:bg-white/35 active:scale-95 backdrop-blur-md flex flex-col items-center justify-center border border-white/40 shadow-md text-white transition">
+          <span class="text-lg leading-none" id="edit-icon">✏️</span>
+          <span class="text-[9px] font-black tracking-wider uppercase mt-1" id="edit-text">Editar</span>
+        </button>
+      </div>
+
+      <!-- Barra de aviso o motivación -->
+      <div id="status-banner" class="mt-3 pt-2 border-t border-white/20 flex items-center justify-between text-xs relative z-10">
+        <span class="font-bold text-[11px] text-rose-100 flex items-center gap-1" id="banner-text">
+          <span>🌴</span> ¡Falta muy poquito para el descanso!
+        </span>
+        <span class="bg-white/20 px-2 py-0.5 rounded-full text-[10px] font-black tracking-wide text-white">
+          Ene • Feb
+        </span>
+      </div>
+    </header>
+
+    <!-- SECCIÓN DE FILTRO: TODOS LOS COLEGAS 100% VISIBLES SIN SCROLL OCULTO -->
+    <div id="filter-bar" class="bg-rose-50/90 p-3.5 border-b-2 border-rose-150">
+      
+      <div class="flex items-center justify-between mb-2">
+        <div class="flex items-center gap-1.5">
+          <span class="text-sm">👩‍⚕️👨‍⚕️</span>
+          <p class="text-[11px] font-black text-rose-900 uppercase tracking-wide">
+            Elegí tu nombre para ver tus días:
+          </p>
+        </div>
+        <span class="text-[9px] font-bold text-rose-600 bg-white/90 border border-rose-200 px-2 py-0.5 rounded-full">
+          12 hs por turno
+        </span>
+      </div>
+      
+      <!-- BOTONERA ENVUELTA (TODOS LOS MÉDICOS VISIBLES A LA VEZ) -->
+      <div class="flex flex-wrap gap-1.5" id="pills-container">
+        
+        <!-- Botón Ver Todo -->
+        <button onclick="highlightDoctor('TODOS', this)" class="doc-btn active px-3 py-1.5 rounded-xl text-xs font-black bg-rose-600 text-white shadow-md border-2 border-rose-600 transition flex items-center gap-1">
+          <span>📋</span> Ver todo
+        </button>
+
+        <!-- Colegas: Cada uno con su nombre y total de horas claro -->
+        <button onclick="highlightDoctor('Napo', this)" class="doc-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border-2 border-rose-200 hover:border-rose-400 transition shadow-sm flex items-center gap-1">
+          <span>Napo</span>
+          <span class="text-[10px] font-black text-rose-600 bg-rose-50 px-1.5 py-0.2 rounded-md" id="count-Napo">48h</span>
+        </button>
+
+        <button onclick="highlightDoctor('Jorgelina', this)" class="doc-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border-2 border-rose-200 hover:border-rose-400 transition shadow-sm flex items-center gap-1">
+          <span>Jorgelina</span>
+          <span class="text-[10px] font-black text-rose-600 bg-rose-50 px-1.5 py-0.2 rounded-md" id="count-Jorgelina">36h</span>
+        </button>
+
+        <button onclick="highlightDoctor('Janeth', this)" class="doc-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border-2 border-rose-200 hover:border-rose-400 transition shadow-sm flex items-center gap-1">
+          <span>Janeth</span>
+          <span class="text-[10px] font-black text-rose-600 bg-rose-50 px-1.5 py-0.2 rounded-md" id="count-Janeth">36h</span>
+        </button>
+
+        <button onclick="highlightDoctor('Wendy', this)" class="doc-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border-2 border-rose-200 hover:border-rose-400 transition shadow-sm flex items-center gap-1">
+          <span>Wendy</span>
+          <span class="text-[10px] font-black text-rose-600 bg-rose-50 px-1.5 py-0.2 rounded-md" id="count-Wendy">24h</span>
+        </button>
+
+        <button onclick="highlightDoctor('Gladys', this)" class="doc-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border-2 border-rose-200 hover:border-rose-400 transition shadow-sm flex items-center gap-1">
+          <span>Gladys</span>
+          <span class="text-[10px] font-black text-rose-600 bg-rose-50 px-1.5 py-0.2 rounded-md" id="count-Gladys">24h</span>
+        </button>
+
+        <button onclick="highlightDoctor('Olga', this)" class="doc-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-rose-100 text-rose-800 border-2 border-rose-300 hover:border-rose-400 transition shadow-sm flex items-center gap-1">
+          <span>Olguita</span>
+          <span class="text-xs">❤️</span>
+        </button>
+
+      </div>
+
+      <!-- Cartelito de estado activo al filtrar -->
+      <div id="filter-info-box" class="hidden mt-2 pt-2 border-t border-rose-200/80 flex items-center justify-between text-xs font-bold text-rose-900 bg-white/70 px-2.5 py-1 rounded-xl">
+        <span id="filter-info-text">Mostrando guardias</span>
+        <button onclick="highlightDoctor('TODOS', document.querySelector('.doc-btn'))" class="text-[10px] text-rose-600 underline font-black">
+          Quitar filtro ✕
+        </button>
+      </div>
+
+    </div>
+
+    <!-- Banner auxiliar en Modo Edición -->
+    <div id="edit-helper" class="hidden bg-amber-100 border-b-2 border-amber-300 px-3 py-2 text-center text-xs font-black text-amber-900 animate-pulse">
+      <span>👆 Tocá cualquier casillero de la tabla para cambiar al médico</span>
+    </div>
+
+    <!-- CUERPO: TABLA DE GUARDIAS -->
+    <div id="tables-container" class="p-3.5 space-y-4 max-h-[460px] overflow-y-auto no-scrollbar bg-slate-50/50">
+
+      <!-- ENERO -->
+      <div class="bg-white rounded-2xl border-2 border-slate-200 overflow-hidden shadow-sm">
+        <div class="bg-gradient-to-r from-slate-100 to-rose-50/60 px-3 py-2 text-center border-b border-slate-200 flex items-center justify-between">
+          <span class="text-xs font-black tracking-widest text-slate-800 uppercase flex items-center gap-1.5">
+            <span>✨</span> OSCHOCA • ENERO
+          </span>
+          <span class="text-[10px] font-bold text-rose-600 bg-rose-100/70 px-2 py-0.5 rounded-full">
+            9 guardias
+          </span>
+        </div>
+
+        <table class="w-full text-center border-collapse">
+          <thead>
+            <tr class="bg-slate-50 text-[10px] font-black text-slate-500 border-b border-slate-200 uppercase">
+              <th class="py-2 px-2 border-r border-slate-200 w-20">FECHA</th>
+              <th class="py-2 px-2 border-r border-slate-200">☀️ 12H · DÍA</th>
+              <th class="py-2 px-2">🌙 12H · NOCHE</th>
+            </tr>
+          </thead>
+          <tbody class="text-xs font-bold text-slate-800 divide-y divide-slate-150">
+            <tr>
+              <td class="py-2.5 px-2 border-r border-slate-200 bg-slate-50/70 font-extrabold text-slate-600">Dom 3</td>
+              <td class="cell-doc py-2.5 px-2 border-r border-slate-200" onclick="handleCellClick(this, 'Dom 3', 'Día')" data-doc="Olga">Olguita ❤️</td>
+              <td class="cell-doc py-2.5 px-2" onclick="handleCellClick(this, 'Dom 3', 'Noche')" data-doc="Olga">Olguita ❤️</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-2 border-r border-slate-200 bg-slate-50/70 font-extrabold text-slate-600">Mar 5</td>
+              <td class="cell-doc py-2.5 px-2 border-r border-slate-200" onclick="handleCellClick(this, 'Mar 5', 'Día')" data-doc="Jorgelina">Jorgelina</td>
+              <td class="cell-doc py-2.5 px-2" onclick="handleCellClick(this, 'Mar 5', 'Noche')" data-doc="Wendy">Wendy</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-2 border-r border-slate-200 bg-slate-50/70 font-extrabold text-slate-600">Dom 10</td>
+              <td class="cell-doc py-2.5 px-2 border-r border-slate-200" onclick="handleCellClick(this, 'Dom 10', 'Día')" data-doc="Jorgelina">Jorgelina</td>
+              <td class="cell-doc py-2.5 px-2" onclick="handleCellClick(this, 'Dom 10', 'Noche')" data-doc="Napo">Napo</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-2 border-r border-slate-200 bg-slate-50/70 font-extrabold text-slate-600">Mar 12</td>
+              <td class="cell-doc py-2.5 px-2 border-r border-slate-200" onclick="handleCellClick(this, 'Mar 12', 'Día')" data-doc="Janeth">Janeth</td>
+              <td class="cell-doc py-2.5 px-2 text-rose-600 font-black text-sm" onclick="handleCellClick(this, 'Mar 12', 'Noche')" data-doc="LIBRE">✖</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-2 border-r border-slate-200 bg-slate-50/70 font-extrabold text-slate-600">Dom 17</td>
+              <td class="cell-doc py-2.5 px-2 border-r border-slate-200" onclick="handleCellClick(this, 'Dom 17', 'Día')" data-doc="Jorgelina">Jorgelina</td>
+              <td class="cell-doc py-2.5 px-2" onclick="handleCellClick(this, 'Dom 17', 'Noche')" data-doc="Napo">Napo</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-2 border-r border-slate-200 bg-slate-50/70 font-extrabold text-slate-600">Mar 19</td>
+              <td class="cell-doc py-2.5 px-2 border-r border-slate-200" onclick="handleCellClick(this, 'Mar 19', 'Día')" data-doc="Janeth">Janeth</td>
+              <td class="cell-doc py-2.5 px-2" onclick="handleCellClick(this, 'Mar 19', 'Noche')" data-doc="Wendy">Wendy</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-2 border-r border-slate-200 bg-slate-50/70 font-extrabold text-slate-600">Dom 24</td>
+              <td class="cell-doc py-2.5 px-2 border-r border-slate-200" onclick="handleCellClick(this, 'Dom 24', 'Día')" data-doc="Gladys">Gladys</td>
+              <td class="cell-doc py-2.5 px-2" onclick="handleCellClick(this, 'Dom 24', 'Noche')" data-doc="Napo">Napo</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-2 border-r border-slate-200 bg-slate-50/70 font-extrabold text-slate-600">Mar 26</td>
+              <td class="cell-doc py-2.5 px-2 border-r border-slate-200" onclick="handleCellClick(this, 'Mar 26', 'Día')" data-doc="Janeth">Janeth</td>
+              <td class="cell-doc py-2.5 px-2 text-rose-600 font-black text-sm" onclick="handleCellClick(this, 'Mar 26', 'Noche')" data-doc="LIBRE">✖</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-2 border-r border-slate-200 bg-slate-50/70 font-extrabold text-slate-600">Dom 31</td>
+              <td class="cell-doc py-2.5 px-2 border-r border-slate-200" onclick="handleCellClick(this, 'Dom 31', 'Día')" data-doc="Gladys">Gladys</td>
+              <td class="cell-doc py-2.5 px-2" onclick="handleCellClick(this, 'Dom 31', 'Noche')" data-doc="Napo">Napo</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- FEBRERO (1 GUARDIA) -->
+      <div class="bg-white rounded-2xl border-2 border-slate-200 overflow-hidden shadow-sm">
+        <div class="bg-gradient-to-r from-slate-100 to-amber-50/60 px-3 py-2 text-center border-b border-slate-200 flex items-center justify-between">
+          <span class="text-xs font-black tracking-widest text-slate-800 uppercase flex items-center gap-1.5">
+            <span>🏖️</span> OSCHOCA • FEBRERO
+          </span>
+          <span class="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
+            1 guardia
+          </span>
+        </div>
+
+        <table class="w-full text-center border-collapse">
+          <thead>
+            <tr class="bg-slate-50 text-[10px] font-black text-slate-500 border-b border-slate-200 uppercase">
+              <th class="py-2 px-2 border-r border-slate-200 w-20">FECHA</th>
+              <th class="py-2 px-2 border-r border-slate-200">☀️ 12H · DÍA</th>
+              <th class="py-2 px-2">🌙 12H · NOCHE</th>
+            </tr>
+          </thead>
+          <tbody class="text-xs font-bold text-slate-800 divide-y divide-slate-150">
+            <tr>
+              <td class="py-2.5 px-2 border-r border-slate-200 bg-slate-50/70 font-extrabold text-slate-600">Mar 2</td>
+              <td class="cell-doc py-2.5 px-2 border-r border-slate-200 text-rose-600 font-black text-sm" onclick="handleCellClick(this, 'Mar 2', 'Día')" data-doc="LIBRE">✖</td>
+              <td class="cell-doc py-2.5 px-2 text-rose-600 font-black text-sm" onclick="handleCellClick(this, 'Mar 2', 'Noche')" data-doc="LIBRE">✖</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-2 border-r border-slate-200 bg-slate-50/70 font-extrabold text-slate-600">Dom 7</td>
+              <td class="cell-doc py-2.5 px-2 border-r border-slate-200 text-slate-400 font-normal" onclick="handleCellClick(this, 'Dom 7', 'Día')" data-doc="">-</td>
+              <td class="cell-doc py-2.5 px-2 text-slate-400 font-normal" onclick="handleCellClick(this, 'Dom 7', 'Noche')" data-doc="">-</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-2 border-r border-slate-200 bg-slate-50/70 font-extrabold text-slate-600">Dom 14</td>
+              <td class="cell-doc py-2.5 px-2 border-r border-slate-200 text-slate-400 font-normal" onclick="handleCellClick(this, 'Dom 14', 'Día')" data-doc="">-</td>
+              <td class="cell-doc py-2.5 px-2 text-slate-400 font-normal" onclick="handleCellClick(this, 'Dom 14', 'Noche')" data-doc="">-</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-2 border-r border-slate-200 bg-slate-50/70 font-extrabold text-slate-600">Mar 16</td>
+              <td class="cell-doc py-2.5 px-2 border-r border-slate-200 text-slate-400 font-normal" onclick="handleCellClick(this, 'Mar 16', 'Día')" data-doc="">-</td>
+              <td class="cell-doc py-2.5 px-2 text-slate-400 font-normal" onclick="handleCellClick(this, 'Mar 16', 'Noche')" data-doc="">-</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-2 border-r border-slate-200 bg-slate-50/70 font-extrabold text-slate-600">Dom 21</td>
+              <td class="cell-doc py-2.5 px-2 border-r border-slate-200 text-slate-400 font-normal" onclick="handleCellClick(this, 'Dom 21', 'Día')" data-doc="">-</td>
+              <td class="cell-doc py-2.5 px-2 text-slate-400 font-normal" onclick="handleCellClick(this, 'Dom 21', 'Noche')" data-doc="">-</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-2 border-r border-slate-200 bg-slate-50/70 font-extrabold text-slate-600">Mar 23</td>
+              <td class="cell-doc py-2.5 px-2 border-r border-slate-200 text-slate-400 font-normal" onclick="handleCellClick(this, 'Mar 23', 'Día')" data-doc="">-</td>
+              <td class="cell-doc py-2.5 px-2 text-slate-400 font-normal" onclick="handleCellClick(this, 'Mar 23', 'Noche')" data-doc="">-</td>
+            </tr>
+            <tr>
+              <td class="py-2.5 px-2 border-r border-slate-200 bg-slate-50/70 font-extrabold text-slate-600">Dom 28</td>
+              <td class="cell-doc py-2.5 px-2 border-r border-slate-200 text-slate-400 font-normal" onclick="handleCellClick(this, 'Dom 28', 'Día')" data-doc="">-</td>
+              <td class="cell-doc py-2.5 px-2 text-slate-400 font-normal" onclick="handleCellClick(this, 'Dom 28', 'Noche')" data-doc="">-</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+    </div>
+
+    <!-- Pie: Mensaje lleno de cariño -->
+    <footer class="bg-gradient-to-r from-rose-50 via-white to-amber-50 border-t border-rose-150 p-3.5 text-center">
+      <p class="text-xs font-bold text-rose-700 flex items-center justify-center gap-1.5">
+        <span>❤️</span> ¡A descansar y disfrutar mucho, Olguita! Te lo súper merecés <span>🏖️✨</span>
+      </p>
+      <p class="text-[10px] text-slate-400 font-medium mt-0.5">
+        Pediatría OSCHOCA · Equipo de reemplazos
+      </p>
+    </footer>
+
+    <!-- MODAL SELECTOR RÁPIDO PARA CAMBIAR MÉDICO -->
+    <div id="quick-assign-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center hidden">
+      <div class="bg-white rounded-t-3xl sm:rounded-3xl p-5 w-full max-w-sm shadow-2xl border border-rose-100 transform transition-all duration-200">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div>
+            <span class="text-[10px] font-black uppercase tracking-wider text-rose-600 bg-rose-50 px-2.5 py-0.5 rounded-full" id="modal-shift-info">
+              Mar 12 · Noche
+            </span>
+            <h3 class="text-base font-black text-slate-800 mt-1">¿Quién cubre esta guardia?</h3>
+          </div>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold flex items-center justify-center hover:bg-slate-200">✕</button>
+        </div>
+
+        <!-- Botones con médicos comunes (1 toque) -->
+        <div class="grid grid-cols-2 gap-2 mt-4" id="doctors-grid">
+          <button onclick="assignDoctor('Napo')" class="p-2.5 rounded-xl border border-slate-200 hover:border-rose-400 hover:bg-rose-50 font-bold text-xs text-slate-700 flex items-center justify-between transition">
+            <span>Napo</span>
+            <span class="text-slate-400 text-[10px]">🩺</span>
+          </button>
+          <button onclick="assignDoctor('Jorgelina')" class="p-2.5 rounded-xl border border-slate-200 hover:border-rose-400 hover:bg-rose-50 font-bold text-xs text-slate-700 flex items-center justify-between transition">
+            <span>Jorgelina</span>
+            <span class="text-slate-400 text-[10px]">🩺</span>
+          </button>
+          <button onclick="assignDoctor('Janeth')" class="p-2.5 rounded-xl border border-slate-200 hover:border-rose-400 hover:bg-rose-50 font-bold text-xs text-slate-700 flex items-center justify-between transition">
+            <span>Janeth</span>
+            <span class="text-slate-400 text-[10px]">🩺</span>
+          </button>
+          <button onclick="assignDoctor('Wendy')" class="p-2.5 rounded-xl border border-slate-200 hover:border-rose-400 hover:bg-rose-50 font-bold text-xs text-slate-700 flex items-center justify-between transition">
+            <span>Wendy</span>
+            <span class="text-slate-400 text-[10px]">🩺</span>
+          </button>
+          <button onclick="assignDoctor('Gladys')" class="p-2.5 rounded-xl border border-slate-200 hover:border-rose-400 hover:bg-rose-50 font-bold text-xs text-slate-700 flex items-center justify-between transition">
+            <span>Gladys</span>
+            <span class="text-slate-400 text-[10px]">🩺</span>
+          </button>
+          <button onclick="assignDoctor('Olguita ❤️')" class="p-2.5 rounded-xl border border-rose-200 hover:border-rose-400 bg-rose-50/60 font-bold text-xs text-rose-700 flex items-center justify-between transition">
+            <span>Olguita ❤️</span>
+            <span class="text-rose-500 text-[10px]">🌟</span>
+          </button>
+        </div>
+
+        <!-- Casos especiales: Libre o nuevo colega -->
+        <div class="mt-3 pt-3 border-t border-slate-100 flex gap-2">
+          <button onclick="assignDoctor('✖')" class="flex-1 py-2 px-3 rounded-xl border border-rose-200 text-rose-600 bg-rose-50 text-xs font-bold hover:bg-rose-100">
+            ✖ Libre / Pendiente
+          </button>
+          <button onclick="showCustomDocInput()" class="flex-1 py-2 px-3 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 flex items-center justify-center gap-1">
+            <span>➕</span> Otro colega...
+          </button>
+        </div>
+
+        <!-- Formulario Integrado para Nuevo Colega -->
+        <div id="custom-doc-box" class="hidden mt-3 pt-3 border-t-2 border-rose-150 bg-rose-50/50 p-2.5 rounded-2xl">
+          <label class="text-[11px] font-black text-rose-800 block mb-1">Escribí el nombre del colega:</label>
+          <div class="flex gap-2">
+            <input type="text" id="new-doctor-name" placeholder="Ej: Dr. Martín" class="flex-1 px-3 py-2 text-xs border border-rose-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500 font-bold text-slate-800 bg-white shadow-inner">
+            <button onclick="submitCustomDoctor()" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl active:scale-95 shadow transition">
+              Asignar
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    let isEditMode = false;
+    let targetCell = null;
+    let currentFilter = 'TODOS';
+
+    function toggleEditMode() {
+      isEditMode = !isEditMode;
+      const container = document.getElementById('tables-container');
+      const editBtn = document.getElementById('toggle-edit-btn');
+      const editIcon = document.getElementById('edit-icon');
+      const editText = document.getElementById('edit-text');
+      const helper = document.getElementById('edit-helper');
+      const bannerText = document.getElementById('banner-text');
+
+      if (isEditMode) {
+        highlightDoctor('TODOS', document.querySelector('.doc-btn'));
+        container.classList.add('editable-mode');
+        editBtn.className = "px-3.5 py-2 rounded-2xl bg-amber-400 active:scale-95 text-slate-900 shadow-xl font-black transition flex flex-col items-center justify-center border-2 border-amber-500";
+        editIcon.innerText = "✅";
+        editText.innerText = "Listo";
+        helper.classList.remove('hidden');
+        bannerText.innerHTML = "<span>✏️</span> <strong>Modo Edición:</strong> tocá una celda para cambiarla";
+      } else {
+        container.classList.remove('editable-mode');
+        editBtn.className = "px-3.5 py-2 rounded-2xl bg-white/25 hover:bg-white/35 active:scale-95 backdrop-blur-md flex flex-col items-center justify-center border border-white/40 shadow-md text-white transition";
+        editIcon.innerText = "✏️";
+        editText.innerText = "Editar";
+        helper.classList.add('hidden');
+        bannerText.innerHTML = "<span>🌴</span> ¡Falta muy poquito para el descanso!";
+      }
+    }
+
+    function handleCellClick(cell, date, turn) {
+      if (!isEditMode) return;
+      targetCell = cell;
+      document.getElementById('modal-shift-info').innerText = `${date} · ${turn}`;
+      document.getElementById('custom-doc-box').classList.add('hidden');
+      document.getElementById('new-doctor-name').value = '';
+      document.getElementById('quick-assign-modal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('quick-assign-modal').classList.add('hidden');
+      targetCell = null;
+    }
+
+    function showCustomDocInput() {
+      const box = document.getElementById('custom-doc-box');
+      box.classList.remove('hidden');
+      const input = document.getElementById('new-doctor-name');
+      input.focus();
+    }
+
+    function submitCustomDoctor() {
+      const input = document.getElementById('new-doctor-name');
+      const name = input.value.trim();
+      if (!name) return;
+
+      addDoctorToGrid(name);
+      assignDoctor(name);
+    }
+
+    function addDoctorToGrid(name) {
+      const grid = document.getElementById('doctors-grid');
+      const existing = Array.from(grid.querySelectorAll('span')).some(s => s.innerText.toLowerCase() === name.toLowerCase());
+      if (!existing) {
+        const btn = document.createElement('button');
+        btn.onclick = () => assignDoctor(name);
+        btn.className = "p-2.5 rounded-xl border border-slate-200 hover:border-rose-400 hover:bg-rose-50 font-bold text-xs text-slate-700 flex items-center justify-between transition animate-pulse";
+        btn.innerHTML = `<span>${name}</span><span class="text-slate-400 text-[10px]">🩺</span>`;
+        grid.appendChild(btn);
+
+        const pills = document.getElementById('pills-container');
+        const pillBtn = document.createElement('button');
+        pillBtn.onclick = function() { highlightDoctor(name, this); };
+        pillBtn.className = "doc-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border-2 border-rose-200 hover:border-rose-400 transition shadow-sm flex items-center gap-1";
+        pillBtn.innerHTML = `<span>${name}</span><span class="text-[10px] font-black text-rose-600 bg-rose-50 px-1.5 py-0.2 rounded-md" id="count-${name}">12h</span>`;
+        pills.appendChild(pillBtn);
+      }
+    }
+
+    function assignDoctor(name) {
+      if (!targetCell) return;
+      targetCell.innerText = name;
+      
+      let cleanDoc = name.replace(' ❤️', '').trim();
+      if (name === '✖') cleanDoc = 'LIBRE';
+      if (name === '-') cleanDoc = '';
+      
+      targetCell.setAttribute('data-doc', cleanDoc);
+      
+      if (name === '✖') {
+        targetCell.className = "cell-doc py-2.5 px-2 text-rose-600 font-black text-sm border-r border-slate-200";
+      } else if (name === '-') {
+        targetCell.className = "cell-doc py-2.5 px-2 text-slate-400 font-normal border-r border-slate-200";
+      } else {
+        targetCell.className = "cell-doc py-2.5 px-2 text-slate-800 font-bold border-r border-slate-200";
+      }
+      
+      closeModal();
+      recalcHours();
+    }
+
+    function recalcHours() {
+      const counts = { 'Napo': 0, 'Jorgelina': 0, 'Janeth': 0, 'Wendy': 0, 'Gladys': 0, 'Olga': 0, 'Olguita': 0 };
+      document.querySelectorAll('.cell-doc').forEach(c => {
+        const doc = c.getAttribute('data-doc');
+        if (doc) {
+          if (!counts[doc]) counts[doc] = 0;
+          counts[doc] += 12;
+        }
+      });
+      for (const [doc, hours] of Object.entries(counts)) {
+        const el = document.getElementById(`count-${doc}`);
+        if (el) el.innerText = `${hours}h`;
+      }
+    }
+
+    function highlightDoctor(doc, btn) {
+      if (isEditMode) return;
+      currentFilter = doc;
+
+      document.querySelectorAll('.doc-btn').forEach(b => {
+        b.className = "doc-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white text-slate-700 border-2 border-rose-200 hover:border-rose-400 transition shadow-sm flex items-center gap-1";
+      });
+      btn.className = "doc-btn active px-3 py-1.5 rounded-xl text-xs font-black bg-rose-600 text-white shadow-md border-2 border-rose-600 transition flex items-center gap-1 scale-105";
+
+      const container = document.getElementById('tables-container');
+      const cells = document.querySelectorAll('.cell-doc');
+      const infoBox = document.getElementById('filter-info-box');
+      const infoText = document.getElementById('filter-info-text');
+
+      if (doc === 'TODOS') {
+        container.classList.remove('filtering-active');
+        cells.forEach(cell => cell.classList.remove('highlight-cell'));
+        infoBox.classList.add('hidden');
+      } else {
+        container.classList.add('filtering-active');
+        let matchCount = 0;
+        cells.forEach(cell => {
+          const cellDoc = cell.getAttribute('data-doc');
+          if (cellDoc && (cellDoc.toLowerCase() === doc.toLowerCase() || (doc === 'Olga' && cellDoc.toLowerCase().includes('olga')))) {
+            cell.classList.add('highlight-cell');
+            matchCount++;
+          } else {
+            cell.classList.remove('highlight-cell');
+          }
+        });
+        infoBox.classList.remove('hidden');
+        infoText.innerHTML = `Mostrando guardias de <strong>${doc}</strong> (${matchCount} turnos = ${matchCount * 12} hs)`;
+      }
+    }
+  </script>
+</body>
+</html>
